@@ -128,3 +128,17 @@ h1 { font-size: 20px; line-height:1.2; margin:0 0 4px; font-weight:700; }
   .suggestions { flex-direction:column; }
   .suggestion { width:100%; }
 }
+
+.attachment-list { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:8px; }
+.attachment-list:empty { display:none; }
+.attach-button { align-self:end; width:42px; height:42px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2); color:var(--text); font-size:20px; }
+.composer { grid-template-columns:42px 1fr 44px; }
+.composer textarea { grid-column:2; grid-row:1; }
+.send-button { grid-column:3; grid-row:1; }
+.attach-button { grid-column:1; grid-row:1; }
+.composer-note { grid-column:1 / -1; }
+.attachment-chip { display:flex; align-items:center; gap:7px; max-width:240px; padding:5px 8px; border:1px solid var(--line); border-radius:10px; background:var(--panel-2); font-size:12px; }
+.attachment-chip img { width:42px; height:42px; object-fit:cover; border-radius:6px; }
+.file-glyph { font-size:22px; }
+.attachment-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.remove-attachment { border:0; background:transparent; color:var(--muted); font-size:20px; }
