@@ -1,6 +1,6 @@
 FROM ghcr.io/home-assistant/base:3.24
 
-ARG BUILD_VERSION=0.1.7
+ARG BUILD_VERSION=0.2.0
 
 RUN apk add --no-cache python3
 
