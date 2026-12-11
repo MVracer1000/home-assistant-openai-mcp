@@ -403,8 +403,21 @@ class Handler(BaseHTTPRequestHandler):
             attachment_labels.append(name)
             if mime.startswith("image/"):
                 content.append({"type": "input_image", "image_url": encoded, "detail": "auto"})
-            else:
+            elif suffix == ".pdf":
                 content.append({"type": "input_file", "filename": name, "file_data": encoded})
+            else:
+                try:
+                    decoded_text = raw.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    self._json(400, {"error": f"{name}: bitte eine UTF-8-Textdatei verwenden."})
+                    return
+                if len(decoded_text) > 500_000:
+                    self._json(400, {"error": f"{name}: Textdateien dürfen maximal 500.000 Zeichen enthalten."})
+                    return
+                content.append({
+                    "type": "input_text",
+                    "text": f"Dateiinhalt von {name}:\\n\\n{decoded_text}",
+                })
 
         if not content:
             self._json(400, {"error": "Die Nachricht enthält keine verwendbaren Inhalte."})
