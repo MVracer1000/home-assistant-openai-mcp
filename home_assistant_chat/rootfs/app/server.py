@@ -18,7 +18,15 @@ STATIC_DIR = Path("/app/static")
 OPENAI_URL = "https://api.openai.com/v1/responses"
 INGRESS_PROXY_IP = "172.30.32.2"
 PORT = 8099
-MAX_BODY = 16 * 1024
+MAX_BODY = 24 * 1024 * 1024
+MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
+MAX_TOTAL_ATTACHMENT_BYTES = 18 * 1024 * 1024
+ALLOWED_ATTACHMENTS = {
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".webp": "image/webp", ".pdf": "application/pdf", ".txt": "text/plain",
+    ".yaml": "text/yaml", ".yml": "text/yaml", ".json": "application/json",
+    ".csv": "text/csv", ".log": "text/plain",
+}
 MAX_MESSAGE_CHARS = 8000
 MAX_HISTORY_ITEMS = 100
 MAX_SESSIONS = 12
@@ -343,15 +351,69 @@ class Handler(BaseHTTPRequestHandler):
             self._json(500, {"error": f"Interner Fehler ({error_type}). Bitte das App-Protokoll prüfen."})
 
     def _chat(self, state: dict, data: dict):
-        text = data.get("text")
-        if not isinstance(text, str) or not text.strip() or len(text) > MAX_MESSAGE_CHARS:
-            self._json(400, {"error": f"Bitte eine Nachricht mit maximal {MAX_MESSAGE_CHARS} Zeichen eingeben."})
+        text = data.get("text", "")
+        attachments = data.get("attachments", [])
+        if not isinstance(text, str) or len(text) > MAX_MESSAGE_CHARS:
+            self._json(400, {"error": f"Die Nachricht darf maximal {MAX_MESSAGE_CHARS} Zeichen enthalten."})
+            return
+        if not isinstance(attachments, list) or len(attachments) > 10:
+            self._json(400, {"error": "Bitte höchstens 10 Anhänge gleichzeitig senden."})
+            return
+        if not text.strip() and not attachments:
+            self._json(400, {"error": "Bitte Text eingeben oder mindestens eine Datei anhängen."})
             return
         if state["pending"] is not None:
             self._json(409, {"error": "Bitte zuerst die ausstehende Werkzeugfreigabe entscheiden."})
             return
-        state["messages"].append({"role": "user", "text": text.strip()})
-        state["history"].append({"role": "user", "content": text.strip()})
+
+        content = []
+        if text.strip():
+            content.append({"type": "input_text", "text": text.strip()})
+        attachment_labels = []
+        total_bytes = 0
+        for attachment in attachments:
+            if not isinstance(attachment, dict):
+                self._json(400, {"error": "Ungültiger Anhang."})
+                return
+            name = str(attachment.get("name") or "datei").replace("\\", "/").split("/")[-1][:160]
+            suffix = Path(name).suffix.lower()
+            expected_mime = ALLOWED_ATTACHMENTS.get(suffix)
+            mime = str(attachment.get("mime") or "")
+            encoded = attachment.get("data")
+            if not expected_mime or mime != expected_mime or not isinstance(encoded, str):
+                self._json(400, {"error": f"Dateityp nicht unterstützt: {name}"})
+                return
+            if not encoded.startswith("data:" + mime + ";base64,"):
+                self._json(400, {"error": f"Ungültiges Dateiformat: {name}"})
+                return
+            import base64
+            raw_b64 = encoded.split(",", 1)[1]
+            try:
+                raw = base64.b64decode(raw_b64, validate=True)
+            except Exception:
+                self._json(400, {"error": f"Anhang konnte nicht gelesen werden: {name}"})
+                return
+            if not raw or len(raw) > MAX_ATTACHMENT_BYTES:
+                self._json(400, {"error": f"{name}: maximal 8 MB pro Datei."})
+                return
+            total_bytes += len(raw)
+            if total_bytes > MAX_TOTAL_ATTACHMENT_BYTES:
+                self._json(400, {"error": "Anhänge dürfen zusammen höchstens 18 MB groß sein."})
+                return
+            attachment_labels.append(name)
+            if mime.startswith("image/"):
+                content.append({"type": "input_image", "image_url": encoded, "detail": "auto"})
+            else:
+                content.append({"type": "input_file", "filename": name, "file_data": encoded})
+
+        if not content:
+            self._json(400, {"error": "Die Nachricht enthält keine verwendbaren Inhalte."})
+            return
+        display_text = text.strip() or "Anhang gesendet"
+        if attachment_labels:
+            display_text += "\\n\\nAnhänge: " + ", ".join(attachment_labels)
+        state["messages"].append({"role": "user", "text": display_text})
+        state["history"].append({"role": "user", "content": content})
         response = _response_api(state["history"])
         result = _append_response(state, response)
         self._json(200, result)
