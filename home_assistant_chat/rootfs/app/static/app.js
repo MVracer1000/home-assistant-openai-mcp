@@ -9,6 +9,10 @@
   const composer = $("composer");
   const textarea = $("message");
   const sendButton = $("send");
+  const fileInput = $("files");
+  const attachButton = $("attach");
+  const attachmentList = $("attachment-list");
+  const attachments = [];
   const newChatButton = $("new-chat");
   const basePath = window.location.pathname.endsWith("/")
     ? window.location.pathname
@@ -143,15 +147,50 @@
     }
   }
 
+  const MIME_BY_EXT = { png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", webp:"image/webp", pdf:"application/pdf", txt:"text/plain", yaml:"text/yaml", yml:"text/yaml", json:"application/json", csv:"text/csv", log:"text/plain" };
+  const MAX_FILE_BYTES = 8 * 1024 * 1024;
+  function renderAttachments() {
+    attachmentList.replaceChildren();
+    attachments.forEach((item, index) => {
+      const chip = document.createElement("div"); chip.className = "attachment-chip";
+      if (item.mime.startsWith("image/")) { const img = document.createElement("img"); img.src = item.data; img.alt = item.name; chip.appendChild(img); }
+      else { const glyph = document.createElement("span"); glyph.className = "file-glyph"; glyph.textContent = "📄"; chip.appendChild(glyph); }
+      const name = document.createElement("span"); name.className = "attachment-name"; name.textContent = item.name;
+      const remove = document.createElement("button"); remove.type = "button"; remove.className = "remove-attachment"; remove.textContent = "×"; remove.setAttribute("aria-label", item.name + " entfernen");
+      remove.addEventListener("click", () => { attachments.splice(index, 1); renderAttachments(); });
+      chip.append(name, remove); attachmentList.appendChild(chip);
+    });
+  }
+  async function addFiles(fileList) {
+    for (const file of Array.from(fileList || [])) {
+      if (attachments.length >= 10) { addMessage("notice", "Maximal 10 Anhänge pro Nachricht."); break; }
+      const ext = (file.name.split(".").pop() || "").toLowerCase(); const mime = MIME_BY_EXT[ext];
+      if (!mime) { addMessage("notice", "Dateityp nicht unterstützt: " + file.name); continue; }
+      if (!file.size || file.size > MAX_FILE_BYTES) { addMessage("notice", file.name + ": maximal 8 MB pro Datei."); continue; }
+      if (attachments.some((item) => item.name === file.name && item.size === file.size)) continue;
+      const data = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error("Datei konnte nicht gelesen werden: " + file.name)); reader.readAsDataURL(file); }).catch((error) => { addMessage("notice", error.message); return null; });
+      if (data) attachments.push({ name:file.name, mime, size:file.size, data });
+    }
+    renderAttachments();
+  }
+  attachButton.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", async () => { await addFiles(fileInput.files); fileInput.value = ""; });
+  textarea.addEventListener("paste", async (event) => {
+    const pasted = Array.from(event.clipboardData?.items || []).filter((item) => item.kind === "file" && item.type.startsWith("image/")).map((item) => item.getAsFile()).filter(Boolean);
+    if (pasted.length) { event.preventDefault(); const named = pasted.map((file, i) => new File([file], "snipping-tool-" + (attachments.length + i + 1) + "." + (file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"), { type:file.type })); await addFiles(named); }
+  });
+
   async function sendMessage(text) {
-    if (busy || !text.trim()) return;
+    if (busy || (!text.trim() && !attachments.length)) return;
     busy = true;
     sendButton.disabled = true;
     textarea.disabled = true;
     addMessage("user", text.trim());
     welcome.hidden = true;
     try {
-      const state = await api("chat", { text: text.trim() });
+      const outgoing = attachments.map(({name,mime,data}) => ({name,mime,data}));
+      const state = await api("chat", { text: text.trim(), attachments: outgoing });
+      attachments.splice(0, attachments.length); renderAttachments();
       render(state);
     } catch (error) {
       addMessage("notice", "Fehler: " + error.message);
@@ -167,7 +206,7 @@
   composer.addEventListener("submit", (event) => {
     event.preventDefault();
     const text = textarea.value;
-    if (!text.trim()) return;
+    if (!text.trim() && !attachments.length) return;
     textarea.value = "";
     textarea.style.height = "auto";
     sendMessage(text);
