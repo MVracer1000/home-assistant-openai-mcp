@@ -18,7 +18,7 @@ STATIC_DIR = Path("/app/static")
 OPENAI_URL = "https://api.openai.com/v1/responses"
 INGRESS_PROXY_IP = "172.30.32.2"
 PORT = 8099
-MAX_BODY = 24 * 1024 * 1024
+MAX_BODY = 26 * 1024 * 1024
 MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_ATTACHMENT_BYTES = 18 * 1024 * 1024
 ALLOWED_ATTACHMENTS = {
@@ -411,7 +411,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         display_text = text.strip() or "Anhang gesendet"
         if attachment_labels:
-            display_text += "\\n\\nAnhänge: " + ", ".join(attachment_labels)
+            display_text += "\n\nAnhänge: " + ", ".join(attachment_labels)
         state["messages"].append({"role": "user", "text": display_text})
         state["history"].append({"role": "user", "content": content})
         response = _response_api(state["history"])
