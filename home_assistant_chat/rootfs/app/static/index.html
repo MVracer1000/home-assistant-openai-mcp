@@ -46,11 +46,14 @@
 
     <form id="composer" class="composer">
       <label class="sr-only" for="message">Nachricht</label>
+      <input id="files" type="file" hidden multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.yaml,.yml,.json,.csv,.log">
+      <div id="attachment-list" class="attachment-list" aria-live="polite"></div>
+      <button id="attach" class="attach-button" type="button" aria-label="Dateien oder Bilder anhängen" title="Dateien oder Bilder anhängen">📎</button>
       <textarea id="message" rows="1" maxlength="8000" placeholder="Stelle eine Frage zu deinem Home Assistant …" autocomplete="off"></textarea>
       <button id="send" class="send-button" type="submit" aria-label="Nachricht senden">
         <span aria-hidden="true">↑</span>
       </button>
-      <div class="composer-note">Enter zum Senden · Shift + Enter für einen Zeilenumbruch</div>
+      <div class="composer-note">Strg + V für Screenshots · 📎 für Dateien · Enter zum Senden</div>
     </form>
     <footer class="footnote">Die API-Nutzung wird separat abgerechnet. Chatverläufe werden nur vorübergehend im Arbeitsspeicher dieser App gehalten.</footer>
   </main>
