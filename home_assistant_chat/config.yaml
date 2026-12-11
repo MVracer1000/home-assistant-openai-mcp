@@ -1,8 +1,8 @@
 name: Home Assistant Chat
-version: "0.1.7"
+version: "0.2.0"
 slug: home_assistant_chat
-description: Private browser chat for read-only Home Assistant diagnostics using the OpenAI Responses API and Secure MCP Tunnel.
-url: https://github.com/MVracer1000/home-assistant-openai-mcp/tree/main/home_assistant_chat
+description: Private browser chat for read-only Home Assistant diagnostics with clipboard images and multiple file attachments.
+url: https://github.com/MVracer1000/home-assistant-openai-mcp/tree/feature/chat-attachments/home_assistant_chat
 arch:
   - amd64
 startup: application
